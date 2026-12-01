@@ -132,6 +132,7 @@ export default class PluginSample extends Plugin {
             type: TAB_TYPE,
             init() {
                 app = mount(HelloExample, {
+                    renderer: undefined, // Required with strictNullChecks disabled; see #51.
                     target: tabDiv,
                     props: {
                         app: this.app,

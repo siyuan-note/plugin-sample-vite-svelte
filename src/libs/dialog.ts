@@ -155,6 +155,7 @@ export const svelteDialog = (args: {
 
     // 内部处理 mount
     let componentInstance = mount(args.component, {
+        renderer: undefined, // Required with strictNullChecks disabled; see #51.
         target: container,
         props: args.props || {}
     });
