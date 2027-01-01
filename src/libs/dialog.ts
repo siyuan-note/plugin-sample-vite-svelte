@@ -26,7 +26,7 @@ export const inputDialog = (args: {
         width: args.width ?? "520px",
         height: args.height
     });
-    const target: HTMLTextAreaElement = dialog.element.querySelector(".b3-dialog__content>div.ft__breakword>textarea");
+    const target = dialog.element.querySelector<HTMLTextAreaElement>(".b3-dialog__content>div.ft__breakword>textarea");
     const btnsElement = dialog.element.querySelectorAll(".b3-button");
     btnsElement[0].addEventListener("click", () => {
         if (args?.cancel) {
@@ -35,7 +35,7 @@ export const inputDialog = (args: {
         dialog.destroy();
     });
     btnsElement[1].addEventListener("click", () => {
-        if (args?.confirm) {
+        if (args?.confirm && target) {
             args.confirm(target.value);
         }
         dialog.destroy();
@@ -46,7 +46,7 @@ export const inputDialogSync = async (args: {
     title: string, placeholder?: string, defaultText?: string,
     width?: string, height?: string
 }) => {
-    return new Promise<string>((resolve) => {
+    return new Promise<string | null>((resolve) => {
         let newargs = {
             ...args, confirm: (text) => {
                 resolve(text);
@@ -85,7 +85,11 @@ export const confirmDialog = (args: IConfirmDialogArgs) => {
         height: height
     });
 
-    const target: HTMLElement = dialog.element.querySelector(".b3-dialog__content>div.ft__breakword");
+    const target = dialog.element.querySelector<HTMLElement>(".b3-dialog__content>div.ft__breakword");
+    if (!target) {
+        dialog.destroy();
+        return;
+    }
     if (typeof content === "string") {
         target.innerHTML = content;
     } else {
@@ -134,7 +138,7 @@ export const simpleDialog = (args: {
         height: args.height,
         destroyCallback: args.callback
     });
-    dialog.element.querySelector(".dialog-content").appendChild(args.ele);
+    dialog.element.querySelector(".dialog-content")?.appendChild(args.ele);
     return {
         dialog,
         close: dialog.destroy.bind(dialog)
@@ -155,7 +159,6 @@ export const svelteDialog = (args: {
 
     // 内部处理 mount
     let componentInstance = mount(args.component, {
-        renderer: undefined, // Required with strictNullChecks disabled; see #51.
         target: container,
         props: args.props || {}
     });
