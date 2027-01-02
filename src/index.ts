@@ -127,12 +127,11 @@ export default class PluginSample extends Plugin {
 </symbol>`);
 
         let tabDiv = document.createElement("div");
-        let app = null;
+        let app: ReturnType<typeof mount> | null = null;
         this.addTab({
             type: TAB_TYPE,
             init() {
                 app = mount(HelloExample, {
-                    renderer: undefined, // Required with strictNullChecks disabled; see #51.
                     target: tabDiv,
                     props: {
                         app: this.app,
@@ -369,7 +368,9 @@ export default class PluginSample extends Plugin {
             callback: (protyle: Protyle) => {
                 const info = `${encodeURIComponent(this.name)}/${encodeURIComponent(COUNTER_BLOCK_TYPE)}`;
                 const markdown = `;;;${info}\n0\n;;;`;
-                protyle.insert(protyle.protyle.lute.Md2BlockDOM(markdown), true);
+                if (protyle.protyle.lute) {
+                    protyle.insert(protyle.protyle.lute.Md2BlockDOM(markdown), true);
+                }
             }
         }];
 
@@ -412,10 +413,10 @@ export default class PluginSample extends Plugin {
                     let rect = topBarElement.getBoundingClientRect();
                     // 如果被隐藏，则使用更多按钮
                     if (rect.width === 0) {
-                        rect = document.querySelector("#barMore").getBoundingClientRect();
+                        rect = document.querySelector("#barMore")?.getBoundingClientRect() ?? rect;
                     }
                     if (rect.width === 0) {
-                        rect = document.querySelector("#barPlugins").getBoundingClientRect();
+                        rect = document.querySelector("#barPlugins")?.getBoundingClientRect() ?? rect;
                     }
                     this.addMenu(rect);
                 }
@@ -428,19 +429,22 @@ export default class PluginSample extends Plugin {
         <use xlink:href="#iconTrashcan"></use>
     </svg>
 </div>`;
-        statusIconTemp.content.firstElementChild.addEventListener("click", () => {
-            confirm("⚠️", String(this.i18n.confirmRemove).replace("${name}", this.name), () => {
-                this.removeData(STORAGE_NAME).then(() => {
-                    this.data[STORAGE_NAME] = { readonlyText: "Readonly" };
-                    showMessage(`[${this.name}]: ${this.i18n.removedData}`);
-                }).catch(e => {
-                    showMessage(`[${this.name}] remove data [${STORAGE_NAME}] fail: `, e);
+        const statusIconEl = statusIconTemp.content.firstElementChild as HTMLElement | null;
+        if (statusIconEl) {
+            statusIconEl.addEventListener("click", () => {
+                confirm("⚠️", String(this.i18n.confirmRemove).replace("${name}", this.name), () => {
+                    this.removeData(STORAGE_NAME).then(() => {
+                        this.data[STORAGE_NAME] = { readonlyText: "Readonly" };
+                        showMessage(`[${this.name}]: ${this.i18n.removedData}`);
+                    }).catch(e => {
+                        showMessage(`[${this.name}] remove data [${STORAGE_NAME}] fail: `, e);
+                    });
                 });
             });
-        });
-        this.addStatusBar({
-            element: statusIconTemp.content.firstElementChild as HTMLElement,
-        });
+            this.addStatusBar({
+                element: statusIconEl,
+            });
+        }
         // this.loadData(STORAGE_NAME);
         await this.settingUtils.load().catch(e => {
             console.log(`[${this.name}] load settings [${STORAGE_NAME}] fail: `, e);
@@ -580,7 +584,9 @@ export default class PluginSample extends Plugin {
     }
 
     private showDialog() {
-        const docId = this.getEditor().protyle.block.rootID;
+        const editor = this.getEditor();
+        if (!editor) return;
+        const docId = editor.protyle.block.rootID;
         svelteDialog({
             title: `SiYuan ${Constants.SIYUAN_VERSION}`,
             width: this.isMobile ? "92vw" : "720px",
@@ -646,9 +652,12 @@ export default class PluginSample extends Plugin {
             icon: "iconDrag",
             label: "Open Attribute Panel",
             click: () => {
+                const editor = this.getEditor();
+                const nodeElement = editor?.protyle.wysiwyg?.element.firstElementChild as HTMLElement | null;
+                if (!editor || !nodeElement) return;
                 openAttributePanel({
-                    nodeElement: this.getEditor().protyle.wysiwyg.element.firstElementChild as HTMLElement,
-                    protyle: this.getEditor().protyle,
+                    nodeElement,
+                    protyle: editor.protyle,
                     focusName: "custom",
                 });
             }
@@ -665,7 +674,9 @@ export default class PluginSample extends Plugin {
             icon: "iconFocus",
             label: "Select Opened Doc(open doc first)",
             click: () => {
-                (getModelByDockType("file") as Files).selectItem(this.getEditor().protyle.notebookId, this.getEditor().protyle.path);
+                const editor = this.getEditor();
+                if (!editor || !editor.protyle.notebookId || !editor.protyle.path) return;
+                (getModelByDockType("file") as Files).selectItem(editor.protyle.notebookId, editor.protyle.path);
             }
         });
         if (!this.isMobile) {
@@ -673,6 +684,8 @@ export default class PluginSample extends Plugin {
                 icon: "iconFace",
                 label: "Open Custom Tab(open doc first)",
                 click: () => {
+                    const editor = this.getEditor();
+                    if (!editor) return;
                     const tab = openTab({
                         app: this.app,
                         custom: {
@@ -680,7 +693,7 @@ export default class PluginSample extends Plugin {
                             title: "Custom Tab",
                             data: {
                                 // text: platformUtils.isHuawei() ? "Hello, Huawei!" : "This is my custom tab",
-                                blockID: this.getEditor().protyle.block.rootID,
+                                blockID: editor.protyle.block.rootID,
                             },
                             id: this.name + TAB_TYPE
                         },
@@ -705,10 +718,12 @@ export default class PluginSample extends Plugin {
                 icon: "iconFile",
                 label: "Open Doc Tab(open doc first)",
                 click: async () => {
+                    const rootID = this.getEditor()?.protyle.block.rootID;
+                    if (!rootID) return;
                     const tab = await openTab({
                         app: this.app,
                         doc: {
-                            id: this.getEditor().protyle.block.rootID,
+                            id: rootID,
                         }
                     });
                     console.log(tab);
@@ -744,8 +759,10 @@ export default class PluginSample extends Plugin {
                 icon: "iconLayout",
                 label: "Open Float Layer(open doc first)",
                 click: () => {
+                    const rootID = this.getEditor()?.protyle.block.rootID;
+                    if (!rootID) return;
                     this.addFloatLayer({
-                        refDefs: [{ refID: this.getEditor().protyle.block.rootID }],
+                        refDefs: [{ refID: rootID }],
                         x: window.innerWidth - 768 - 120,
                         y: 32,
                         isBacklink: false
@@ -756,8 +773,10 @@ export default class PluginSample extends Plugin {
                 icon: "iconOpenWindow",
                 label: "Open Doc Window(open doc first)",
                 click: () => {
+                    const rootID = this.getEditor()?.protyle.block.rootID;
+                    if (!rootID) return;
                     openWindow({
-                        doc: { id: this.getEditor().protyle.block.rootID }
+                        doc: { id: rootID }
                     });
                 }
             });
@@ -766,7 +785,9 @@ export default class PluginSample extends Plugin {
                 icon: "iconFile",
                 label: "Open Doc(open doc first)",
                 click: () => {
-                    openMobileFileById(this.app, this.getEditor().protyle.block.rootID);
+                    const rootID = this.getEditor()?.protyle.block.rootID;
+                    if (!rootID) return;
+                    openMobileFileById(this.app, rootID);
                 }
             });
         }
@@ -1131,7 +1152,7 @@ export default class PluginSample extends Plugin {
         });
         if (this.isMobile) {
             menu.fullscreen();
-        } else {
+        } else if (rect) {
             menu.open({
                 x: rect.right,
                 y: rect.bottom,

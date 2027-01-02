@@ -21,7 +21,7 @@
     let time: string = $state("");
     // let ver: string = "";
 
-    let divProtyle: HTMLDivElement = $state();
+    let divProtyle: HTMLDivElement | undefined = $state();
     let protyle: any;
     // let blockID: string = $state('');
 
@@ -32,7 +32,7 @@
         });
         if (blockID) {
             protyle = await initProtyle();
-        } else {
+        } else if (divProtyle) {
             divProtyle.innerHTML = "Please open a document first";
         }
     });
@@ -43,6 +43,7 @@
     });
 
     async function initProtyle() {
+        if (!divProtyle) return;
         return new Protyle(app, divProtyle, {
             blockId: blockID
         });

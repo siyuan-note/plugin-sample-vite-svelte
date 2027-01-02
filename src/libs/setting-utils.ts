@@ -183,7 +183,7 @@ export class SettingUtils {
     take(key: string, apply: boolean = false) {
         let item = this.settings.get(key);
         let element = this.elements.get(key) as any;
-        if (!element) {
+        if (!item || !element || !item.getEleVal) {
             return
         }
         if (apply) {
@@ -269,13 +269,14 @@ export class SettingUtils {
                 }
             });
         } else {
+            const createElement = item.createElement;
             this.plugin.setting.addItem({
                 title: item.title,
                 description: item?.description,
                 direction: item?.direction,
                 createActionElement: () => {
                     let val = this.get(item.key);
-                    let element = item.createElement(val);
+                    let element = createElement(val);
                     this.elements.set(item.key, element);
                     return element;
                 }
@@ -366,6 +367,9 @@ export class SettingUtils {
                 hintElement.className = 'b3-label fn__flex-center';
                 itemElement = hintElement;
                 break;
+            default:
+                itemElement = document.createElement('div');
+                break;
         }
         return itemElement;
     }
@@ -383,14 +387,14 @@ export class SettingUtils {
 
     private updateValueFromElement(key: string) {
         let item = this.settings.get(key);
-        if (item.type === 'button') return;
+        if (!item || item.type === 'button' || !item.getEleVal) return;
         let element = this.elements.get(key) as any;
         item.value = item.getEleVal(element);
     }
 
     private updateElementFromValue(key: string) {
         let item = this.settings.get(key);
-        if (item.type === 'button') return;
+        if (!item || item.type === 'button' || !item.setEleVal) return;
         let element = this.elements.get(key) as any;
         item.setEleVal(element, item.value);
     }
